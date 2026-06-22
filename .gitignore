@@ -1,0 +1,20 @@
+# Archivos de historial y sesión de R
+.Rhistory
+.RData
+.RDataTmp
+.Ruserdata
+
+# RStudio
+.Rproj.user/
+
+# Quarto
+/.quarto/
+*_cache/
+*.quarto_ipynb
+**/*.quarto_ipynb
+
+# Variables de entorno
+.Renviron
+
+# Salida renderizada: la genera y publica el workflow de GitHub Actions
+/docs/

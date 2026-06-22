@@ -1,0 +1,72 @@
+name: Renderizar y publicar el tablero
+
+# Renderiza el tablero con Quarto y lo publica en GitHub Pages.
+# Se ejecuta al actualizar el código fuente y también de forma manual.
+#
+# Requisitos en el repositorio:
+#   - index.qmd con el tablero (format: dashboard).
+#   - _quarto.yml con output-dir: docs.
+#   - Fuente de GitHub Pages configurada en "GitHub Actions"
+#     (ver el README de la plantilla).
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.qmd
+      - _quarto.yml
+      - .github/workflows/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Evita despliegues simultáneos; no cancela uno en curso.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    # La imagen ya trae Quarto y el ecosistema geoespacial de R
+    # (sf, tmap, leaflet, etc.) compilado.
+    container:
+      image: rocker/geospatial:4.5.2
+    steps:
+      - name: Clonar el repositorio
+        uses: actions/checkout@v4
+
+      # Quarto ya viene incluido en la imagen rocker/geospatial.
+
+      - name: Instalar paquetes de R faltantes
+        # Ajuste esta lista según los paquetes que use su tablero y que
+        # NO estén ya en la imagen (la imagen incluye tidyverse, sf, tmap,
+        # leaflet, plotly, DT, ggplot2, etc.).
+        run: |
+          Rscript -e 'pk <- c("leaflet.extras");
+                      faltan <- pk[!pk %in% rownames(installed.packages())];
+                      if (length(faltan)) install.packages(faltan, repos = "https://cloud.r-project.org")'
+
+      - name: Renderizar el tablero
+        env:
+          GDAL_HTTP_MAX_RETRY: "5"
+          GDAL_HTTP_RETRY_DELAY: "3"
+        run: quarto render
+
+      - name: Subir el sitio como artefacto de Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  desplegar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - name: Desplegar a GitHub Pages
+        id: despliegue
+        uses: actions/deploy-pages@v4
